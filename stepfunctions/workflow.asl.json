@@ -1,0 +1,79 @@
+{
+    "Comment": "ETL Workflow with Fargate",
+    "StartAt": "TriggerFargate",
+    "States": {
+        "TriggerFargate": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+                "FunctionName": "${TriggerFargateLambda}",
+                "Payload": {
+                    "bucket.$": "$.bucket",
+                    "key.$": "$.key"
+                }
+            },
+            "Next": "WaitForTaskCompletion"
+        },
+        "WaitForTaskCompletion": {
+            "Type": "Wait",
+            "Seconds": 10,
+            "Next": "CheckTaskStatus"
+        },
+        "CheckTaskStatus": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::ecs:describeTasks",
+            "Parameters": {
+                "Cluster": "${ECSCluster}",
+                "Tasks": [
+                    "$.Payload.taskArn"
+                ]
+            },
+            "Next": "EvaluateStatus"
+        },
+        "EvaluateStatus": {
+            "Type": "Choice",
+            "Choices": [
+                {
+                    "Variable": "$.tasks[0].lastStatus",
+                    "StringEquals": "RUNNING",
+                    "Next": "WaitForTaskCompletion"
+                },
+                {
+                    "Variable": "$.tasks[0].lastStatus",
+                    "StringEquals": "STOPPED",
+                    "Next": "CheckExitCode"
+                }
+            ]
+        },
+        "CheckExitCode": {
+            "Type": "Choice",
+            "Choices": [
+                {
+                    "Variable": "$.tasks[0].containers[0].exitCode",
+                    "NumericEquals": 0,
+                    "Next": "SendNotification"
+                }
+            ],
+            "Default": "HandleError"
+        },
+        "SendNotification": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::lambda:invoke",
+            "Parameters": {
+                "FunctionName": "${NotifySNSLambda}",
+                "Payload": {
+                    "status": "SUCCESS",
+                    "bucket.$": "$.bucket",
+                    "key.$": "$.key",
+                    "taskArn.$": "$.Payload.taskArn"
+                }
+            },
+            "End": true
+        },
+        "HandleError": {
+            "Type": "Fail",
+            "Cause": "ETL Process Failed",
+            "Error": "ETLExecutionError"
+        }
+    }
+}

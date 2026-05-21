@@ -1,0 +1,52 @@
+{
+  "family": "etl-task",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/etl-task-role",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "containerDefinitions": [
+    {
+      "name": "etl-processor",
+      "image": "ACCOUNT_ID.dkr.ecr.REGION.amazonaws.com/etl-processor:latest",
+      "essential": true,
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/etl-task",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "etl"
+        }
+      },
+      "environment": [
+        {
+          "name": "S3_BUCKET",
+          "value": "etl-bucket"
+        },
+        {
+          "name": "REDSHIFT_HOST",
+          "value": "redshift-cluster.xxxxxx.redshift.amazonaws.com"
+        },
+        {
+          "name": "REDSHIFT_PORT",
+          "value": "5439"
+        },
+        {
+          "name": "REDSHIFT_DB",
+          "value": "etldb"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "REDSHIFT_USER",
+          "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT_ID:secret:redshift-credentials:username"
+        },
+        {
+          "name": "REDSHIFT_PASSWORD",
+          "valueFrom": "arn:aws:secretsmanager:REGION:ACCOUNT_ID:secret:redshift-credentials:password"
+        }
+      ]
+    }
+  ]
+}

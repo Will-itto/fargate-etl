@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  # ETL Processor
+  etl-processor:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    environment:
+      - S3_BUCKET=local-bucket
+      - REDSHIFT_HOST=redshift
+      - REDSHIFT_PORT=5439
+      - REDSHIFT_DB=etldb
+      - REDSHIFT_USER=admin
+      - REDSHIFT_PASSWORD=Admin123!
+      - AWS_ACCESS_KEY_ID=fake
+      - AWS_SECRET_ACCESS_KEY=fake
+      - AWS_DEFAULT_REGION=us-east-1
+    volumes:
+      - ./data:/tmp/data
+      - ./src:/app
+    command: ['{"bucket": "local-bucket", "key": "sample.xlsx"}']
+
+  # LocalStack para S3 y SNS
+  localstack:
+    image: localstack/localstack:latest
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3,sns,lambda,ecs
+      - DEFAULT_REGION=us-east-1
+      - DATA_DIR=/tmp/localstack/data
+    volumes:
+      - ./localstack:/tmp/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Postgres (simula Redshift para pruebas locales)
+  postgres:
+    image: postgres:14
+    environment:
+      - POSTGRES_DB=etldb
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=Admin123!
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
